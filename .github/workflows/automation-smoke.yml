@@ -28,3 +28,17 @@ jobs:
           git --version
           echo 'PRODUCTION_ACCESS=NONE'
           echo 'AUTOMATION_SMOKE_OK'
+
+  environment-smoke:
+    name: Production environment gate (no credentials)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: smoke
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm environment admission only
+        shell: bash
+        run: |
+          echo 'ENVIRONMENT_GATE_OK'
+          echo 'PRODUCTION_ACCESS=NONE'

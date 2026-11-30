@@ -1,21 +1,22 @@
 name: Automation smoke test
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/automation-smoke.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: automation-smoke
+  group: automation-smoke-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   smoke:
+    name: Automation safety check
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

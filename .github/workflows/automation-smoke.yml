@@ -20,6 +20,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify rehearsal approval schema
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          p = Path(".github/operations/rehearsal-approval.json")
+          data = json.loads(p.read_text())
+          assert set(data) == {"schema", "mode", "release_id", "manifest_sha256"}
+          assert type(data["schema"]) is int and data["schema"] == 1
+          assert data["mode"] == "rehearsal"
+          assert re.fullmatch(r"r[0-9]{8}-[0-9]{2}", data["release_id"])
+          assert re.fullmatch(r"[a-f0-9]{64}", data["manifest_sha256"])
+          print("REHEARSAL_APPROVAL_SCHEMA_OK")
+          PY
       - name: Verify runner without production access
         shell: bash
         run: |

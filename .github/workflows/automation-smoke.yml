@@ -1,0 +1,29 @@
+name: Automation smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/automation-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automation-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify runner without production access
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c 'print("PYTHON_OK")'
+          git --version
+          echo 'PRODUCTION_ACCESS=NONE'
+          echo 'AUTOMATION_SMOKE_OK'

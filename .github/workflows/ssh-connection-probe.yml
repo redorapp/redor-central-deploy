@@ -1,0 +1,57 @@
+name: Restricted SSH connection probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/operations/ssh-probe.txt'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: restricted-ssh-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Restricted connection probe
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm fixed-command SSH access
+        shell: bash
+        env:
+          PROBE_KEY: ${{ secrets.REDOR_PROBE_SSH_KEY }}
+          PROBE_HOSTS: ${{ secrets.REDOR_PROBE_KNOWN_HOSTS }}
+          PROBE_TARGET: ${{ secrets.REDOR_PROBE_SSH_TARGET }}
+          PROBE_PORT: ${{ secrets.REDOR_PROBE_SSH_PORT }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ -n "$PROBE_KEY" && -n "$PROBE_HOSTS" && "$PROBE_TARGET" =~ ^[a-zA-Z0-9_-]+@[a-zA-Z0-9.-]+$ && "$PROBE_PORT" =~ ^[0-9]{1,5}$ ]] || {
+            echo 'PROBE_CONFIGURATION_INCOMPLETE'
+            exit 10
+          }
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$PROBE_KEY" > "$d/key"
+          printf '%s\n' "$PROBE_HOSTS" > "$d/known_hosts"
+          chmod 600 "$d/key" "$d/known_hosts"
+          if ! ssh -F /dev/null -T -i "$d/key" -p "$PROBE_PORT" \
+              -o IdentityAgent=none -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$d/known_hosts" \
+              -o ClearAllForwardings=yes -o ForwardAgent=no -o ConnectTimeout=10 \
+              "$PROBE_TARGET" probe > "$d/out" 2> "$d/err"; then
+            echo 'PROBE_SSH_FAILED'
+            exit 11
+          fi
+          if ! cmp -s "$d/out" <(printf '%s\n' REDOR_CENTRAL_SSH_OK); then
+            echo 'PROBE_UNEXPECTED_RESPONSE'
+            exit 12
+          fi
+          echo 'RESTRICTED_SSH_PROBE_OK'
+          echo 'PRODUCTION_DATA_ACCESS=NONE'
+          echo 'DEPLOY=0'
